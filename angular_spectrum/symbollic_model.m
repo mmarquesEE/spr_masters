@@ -4,7 +4,7 @@ clc
 
 %% Def
 
-Nmedia = 3;
+Nmedia = 4;
 
 medium = sym("ell");
 
@@ -71,7 +71,18 @@ D = @(m,n) e(n).*kz(m) + e(m).*kz(n);
 for m=1:Nmedia
     fp(1,m) = simplify(sym(eval(fa(m))));
     bp(1,m) = simplify(sym(eval(ba(m))));
+
+    [~,den_fp] = numden(fp(1,m));
+    [~,den_bp] = numden(bp(1,m));
+
+    denominators_p(m,:) = [den_fp,den_bp];
 end
+
+den_p_lcm = lcm(denominators_p);
+
+%%
+
+matlabFunction(den_p_lcm,File="fresnel_tm_den_poly",Vars=vars,Optimize=true);
 
 %% TE coefficients
 
