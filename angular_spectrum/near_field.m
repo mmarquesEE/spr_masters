@@ -9,7 +9,7 @@ Nmedia = 4;
 %% Model parameters
 
 dataDir = "Materials";
-lam = 0.67;
+lam = 0.710;
 
 nb = readmatrix(fullfile(dataDir, "nbk7.txt"), "NumHeaderLines", 1);
 cr = readmatrix(fullfile(dataDir, "cr.txt"),"NumHeaderLines",1);
@@ -51,91 +51,61 @@ theta0 = deg2rad(68);
 
 k1 = n(1).*k0;
 
-w0x = 50*lam;
-w0y = 1000*lam;
+w0x = 500/k1;
 
-Nx = 200; Ny = 200;
+Nx = 2048; Nz = 512;
 
-x = k1*w0x*linspace(-2,2,Nx);
-y = k1*w0y*linspace(-2,2,Ny);
+xmax = 2*k1*w0x;
+x = xmax*linspace(-1,1,Nx);
+z = 1000/k1*linspace(-1,1,Nz);
 
-kx = 2*linspace(0,1,Nx);
-ky = 1e-2*linspace(-1,1,Ny);
+r(1,1,:) = x; r(2:3,1,:) = 0;
 
-[X,Y] = meshgrid(x,y);
-Z = zeros(size(X,1),size(X,2));
+kx = linspace(0.9,0.9999,Nx);
 
-[Kx,Ky] = meshgrid(kx,ky);
+Ri = Ry(theta0);
 
-coordinates = {X,Y,Z};
+temp = pagemtimes(Ri,gaussian_beam(pagemtimes(Ri.',r),1,w0x,w0x));
+ei(:,1) = squeeze(sqrt( temp(1,1,:).^2 + temp(3,1,:).^2 ));
 
-for i=1:3
-    r(i,1,:,:) = coordinates{i};
-end
+Ei = mdft(ei.',x,[0],kx,[0]).';
 
-Kp = (Kx.^2 + Ky.^2).^(1/2);
+%%
 
 handle = str2func("fresnel_coefficients");
 
-Kz1 = 1i*sqrt(1i*(Kp - 1)).*sqrt(-1i.*(Kp + 1));
-KzN = 1i*sqrt(1i*( Kp - sqrt(e(Nmedia)/e(1)) )).*...
-                sqrt(-1i*( Kp + sqrt(e(Nmedia)/e(1)) ));
-
-K1(1,1,:,:) = Kx; K1(2,1,:,:) = Ky; K1(3,1,:,:) =  Kz1;
-Kr(1,1,:,:) = Kx; Kr(2,1,:,:) = Ky; Kr(3,1,:,:) = -Kz1;
-
-svec = pagemtimes(skew([0;0;1]),K1);
-svec = normalize(svec,'norm');
-
-p1_p = cross(svec,K1);
-p1_m = cross(svec,Kr);
-
-%%
 nout = nargout(handle);
 fb_coefs = cell(1,nout);
 
-[fb_coefs{:}] = fresnel_coefficients(Kp,e,d);
+[fb_coefs{:}] = fresnel_coefficients(kx,e,d);
 
 fb_coefs = reshape(fb_coefs,Nmedia,[]);
 
-bp(1,1,:,:) = fb_coefs{1,2};
-bs(1,1,:,:) = fb_coefs{1,4};
+%%
+
+handle = str2func("fresnel_coefficients");
+
+for i=1:Nz
+    ell = find(z(i) < cumsum([d(1:(Nmedia-1)), Inf]),1,'first');
+    zell = sum(d(1:ell),2);
+
+    Kzell = 1i*sqrt(1i*(kx - sqrt(e(ell)./e(1)) )).*sqrt(-1i.*(kx + sqrt(e(ell)./e(1)) ));
+
+    fp(:,1) = fb_coefs{ell,1}.*exp( 1i.*Kzell.*(z(i)-zell));
+    bp(:,1) = fb_coefs{ell,2}.*exp(-1i.*Kzell.*(z(i)-zell));
+
+    Eo = (fp + bp).*Ei.*exp(1i.*kx.'.*xmax);
+
+    eo(Nz - i + 1,:) = midft(Eo.',x,[0],kx,[0]);
+end
 
 %%
 
-Ri = Ry(rad2deg(theta0));
+close all
 
-ei = pagemtimes(Ri,gaussian_beam(pagemtimes(Ri.',r),1,w0x,w0y));
+I = abs(eo).^2; I = I./max(I,[],'all');
 
-for i=1:3
-    Ei(i,1,:,:) = mdft(squeeze(ei(i,1,:,:)),x,y,kx,ky);
-end
-
-Eip = dot(p1_p,Ei);
-Eis = dot(svec,Ei);
-
-Erp = bp.*Eip;
-Ers = bs.*Eis;
-
-Er = Erp.*p1_m + Ers.*svec;
-
-Ro = roty(180 - rad2deg(theta0));
-
-ro = 25e3.*Kr;
-
-Xo(:,:) = ro(1,1,:,:);
-Yo(:,:) = ro(2,1,:,:);
-Zo(:,:) = ro(3,1,:,:);
-
-Xo = Xo(:); Yo = Yo(:); Zo = Zo(:);
-
-Erx = squeeze(Er(1,1,:,:));
-Ery = squeeze(Er(2,1,:,:));
-Erz = squeeze(Er(3,1,:,:));
-
-Erx = real(Erx(:)); Ery = real(Ery(:)); real(Erz = Erz(:));
-
-quiver3(Xo,Yo,Zo,Erx,Ery,Erz);
+imagesc(I,XData=x,YData=z), colormap hot, xlim(xmax/4*[-1,1])
 
 %%
 function E = gaussian_beam(r, n, w0x, w0y)

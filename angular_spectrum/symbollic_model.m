@@ -31,7 +31,7 @@ assumeAlso(-( real(e(Nmedia-1)) + e(1) ) ,'positive');
 
 d_list = [sym("d1"), d(2:(Nmedia-1)), sym("d"+num2str(Nmedia,"%d"))];
 
-vars = { kp, e, d_list }
+vars1 = { kp, e, d_list }
 
 %% Fresnel and Matrix Transfer Method
 
@@ -88,7 +88,7 @@ den_p_lcm = lcm(denominators_p);
 
 %%
 
-matlabFunction(den_p_lcm,File="fresnel_tm_den_poly",Vars=vars,Optimize=true);
+matlabFunction(den_p_lcm,File="fresnel_tm_den_poly",Vars=vars1,Optimize=true);
 
 %% TE coefficients
 
@@ -103,18 +103,7 @@ end
 
 %%
 
-matlabFunction(fp{:},bp{:},fs{:},bs{:},File="fresnel_coefficients",Vars=vars,Optimize=true);
-
-%%
-
-rho = sym("rho");
-z = sym("z");
-
-assumeAlso(rho,"positive");
-assumeAlso(z,"real");
-
-
-
+matlabFunction(fp{:},bp{:},fs{:},bs{:},File="fresnel_coefficients",Vars=vars1,Optimize=true);
 
 %%
 

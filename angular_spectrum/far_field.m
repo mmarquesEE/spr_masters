@@ -75,15 +75,10 @@ end
 
 Kp = (Kx.^2 + Ky.^2).^(1/2);
 
-handle = str2func("fresnel_coefficients");
-
 Kz1 = 1i*sqrt(1i*(Kp - 1)).*sqrt(-1i.*(Kp + 1));
-KzN = 1i*sqrt(1i*( Kp - sqrt(e(Nmedia)/e(1)) )).*...
-                sqrt(-1i*( Kp + sqrt(e(Nmedia)/e(1)) ));
 
 K1(1,1,:,:) = Kx; K1(2,1,:,:) = Ky; K1(3,1,:,:) =  Kz1;
 Kr(1,1,:,:) = Kx; Kr(2,1,:,:) = Ky; Kr(3,1,:,:) = -Kz1;
-KN(1,1,:,:) = Kx; Kr(2,1,:,:) = Ky; Kr(3,1,:,:) = -KzN;
 
 svec = pagemtimes(skew([0;0;1]),K1);
 svec = normalize(svec,'norm');
@@ -91,9 +86,10 @@ svec = normalize(svec,'norm');
 p1_f = cross(svec,K1);
 p1_b = cross(svec,Kr);
 
-p1_f = cross(svec,KN);
-
 %%
+
+handle = str2func("fresnel_coefficients");
+
 nout = nargout(handle);
 fb_coefs = cell(1,nout);
 
@@ -101,18 +97,12 @@ fb_coefs = cell(1,nout);
 
 fb_coefs = reshape(fb_coefs,Nmedia,[]);
 
-fp1(1,1,:,:) = fb_coefs{1,1};
-fs1(1,1,:,:) = fb_coefs{1,3};
-
 bp1(1,1,:,:) = fb_coefs{1,2};
 bs1(1,1,:,:) = fb_coefs{1,4};
 
-fpN(1,1,:,:) = fb_coeffs{Nmedia,1};
-fsN(1,1,:,:) = fb_coeffs{Nmedia,3};
-
 %% Far field
 
-Ri = Ry(rad2deg(theta0));
+Ri = Ry((theta0));
 
 ei = pagemtimes(Ri,gaussian_beam(pagemtimes(Ri.',r),1,w0x,w0y));
 
@@ -128,9 +118,9 @@ Ers = bs1.*Eis;
 
 Er = Erp.*p1_b + Ers.*svec;
 
-Ro = roty(180 - rad2deg(theta0));
+Ro = Ry(pi - theta0);
 
-Er = Kr(3,1,:,:).*Er.*exp(1i.*k1.*50e3);
+Er = Er.*exp(1i.*k1.*50e3);
 
 Erx = squeeze(Er(1,1,:,:));
 Ery = squeeze(Er(2,1,:,:));
@@ -139,15 +129,10 @@ Erz = squeeze(Er(3,1,:,:));
 I = abs(Erx).^2 + abs(Ery).^2 + abs(Erz).^2;
 I = I./max(I,[],'all');
 
-imagesc(I,XData=rad2deg(asin(kx))), colormap gray
-figure, plot(rad2deg(asin(kx)),squeeze(mean(I,1)));
-
-%% Near field
-
-
-
+imagesc(I,XData=rad2deg(asin(kx))), colormap gray;
 
 %%
+
 function E = gaussian_beam(r, n, w0x, w0y)
 
 colons = repmat({':'},1,ndims(r)-2);
