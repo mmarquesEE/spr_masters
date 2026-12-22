@@ -51,8 +51,8 @@ theta0 = deg2rad(68);
 
 k1 = n(1).*k0;
 
-w0x = 2*lam;
-w0y = 20*lam;
+w0x = 2/k1;
+w0y = 20/k1;
 
 Nx = 200; Ny = 200;
 
@@ -83,12 +83,15 @@ KzN = 1i*sqrt(1i*( Kp - sqrt(e(Nmedia)/e(1)) )).*...
 
 K1(1,1,:,:) = Kx; K1(2,1,:,:) = Ky; K1(3,1,:,:) =  Kz1;
 Kr(1,1,:,:) = Kx; Kr(2,1,:,:) = Ky; Kr(3,1,:,:) = -Kz1;
+KN(1,1,:,:) = Kx; Kr(2,1,:,:) = Ky; Kr(3,1,:,:) = -KzN;
 
 svec = pagemtimes(skew([0;0;1]),K1);
 svec = normalize(svec,'norm');
 
-p1_p = cross(svec,K1);
-p1_m = cross(svec,Kr);
+p1_f = cross(svec,K1);
+p1_b = cross(svec,Kr);
+
+p1_f = cross(svec,KN);
 
 %%
 nout = nargout(handle);
@@ -98,10 +101,16 @@ fb_coefs = cell(1,nout);
 
 fb_coefs = reshape(fb_coefs,Nmedia,[]);
 
-bp(1,1,:,:) = fb_coefs{1,2};
-bs(1,1,:,:) = fb_coefs{1,4};
+fp1(1,1,:,:) = fb_coefs{1,1};
+fs1(1,1,:,:) = fb_coefs{1,3};
 
-%%
+bp1(1,1,:,:) = fb_coefs{1,2};
+bs1(1,1,:,:) = fb_coefs{1,4};
+
+fpN(1,1,:,:) = fb_coeffs{Nmedia,1};
+fsN(1,1,:,:) = fb_coeffs{Nmedia,3};
+
+%% Far field
 
 Ri = Ry(rad2deg(theta0));
 
@@ -111,25 +120,31 @@ for i=1:3
     Ei(i,1,:,:) = mdft(squeeze(ei(i,1,:,:)),x,y,kx,ky);
 end
 
-Eip = dot(p1_p,Ei);
+Eip = dot(p1_f,Ei);
 Eis = dot(svec,Ei);
 
-Erp = bp.*Eip;
-Ers = bs.*Eis;
+Erp = bp1.*Eip;
+Ers = bs1.*Eis;
 
-Er = Erp.*p1_m + Ers.*svec;
+Er = Erp.*p1_b + Ers.*svec;
 
 Ro = roty(180 - rad2deg(theta0));
 
-Er = Kr(3,1,:,:).^2.*Er.*exp(1i.*Kr(3,1,:,:).*50e3);
+Er = Kr(3,1,:,:).*Er.*exp(1i.*k1.*50e3);
 
 Erx = squeeze(Er(1,1,:,:));
 Ery = squeeze(Er(2,1,:,:));
 Erz = squeeze(Er(3,1,:,:));
 
 I = abs(Erx).^2 + abs(Ery).^2 + abs(Erz).^2;
+I = I./max(I,[],'all');
 
-imagesc(I), colormap gray
+imagesc(I,XData=rad2deg(asin(kx))), colormap gray
+figure, plot(rad2deg(asin(kx)),squeeze(mean(I,1)));
+
+%% Near field
+
+
 
 
 %%
