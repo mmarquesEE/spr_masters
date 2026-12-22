@@ -69,11 +69,11 @@ B = @(m,n) 2.*sqrt( e(m).*e(n) );
 D = @(m,n) e(n).*kz(m) + e(m).*kz(n);
 
 for m=1:Nmedia
-    fp(1,m) = simplify(sym(eval(fa(m))));
-    bp(1,m) = simplify(sym(eval(ba(m))));
+    fp{m} = simplify(sym(eval(fa(m))));
+    bp{m} = simplify(sym(eval(ba(m))));
 
-    [~,den_fp] = numden(fp(1,m));
-    [~,den_bp] = numden(bp(1,m));
+    [~,den_fp] = numden(fp{m});
+    [~,den_bp] = numden(bp{m});
 
     denominators_p(m,:) = [den_fp,den_bp];
 end
@@ -91,13 +91,13 @@ B = @(m,n) 2;
 D = @(m,n) kz(m) + kz(n);
 
 for m=1:Nmedia
-    fs(1,m) = simplify(sym(eval(fa(m))));
-    bs(1,m) = simplify(sym(eval(ba(m))));
+    fs{m} = simplify(sym(eval(fa(m))));
+    bs{m} = simplify(sym(eval(ba(m))));
 end
 
 %%
 
-matlabFunction(fp,bp,fs,bs,File="fresnel_coefficients",Vars=vars,Optimize=true);
+matlabFunction(fp{:},bp{:},fs{:},bs{:},File="fresnel_coefficients",Vars=vars,Optimize=true);
 
 %%
 

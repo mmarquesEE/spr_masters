@@ -4,14 +4,12 @@ clc
 
 %% Fresnel coefficients
 
-Nmedia = 3;
-
-fresnel_coefficients = str2func("fresnel_coefficients");
+Nmedia = 4;
 
 %% Model parameters
 
 dataDir = "Materials";
-lam = 0.67;
+lam = 0.710;
 
 nb = readmatrix(fullfile(dataDir, "nbk7.txt"), "NumHeaderLines", 1);
 cr = readmatrix(fullfile(dataDir, "cr.txt"),"NumHeaderLines",1);
@@ -29,13 +27,9 @@ n = [
 ];
 
 k0 = 2*pi/lam;
-d = [0, 0.05, 0]*n(1)*k0;
+d = [0, 2e-3, 50e-3, 0]*n(1)*k0;
 
 e = n.^2;
-
-%%
-
-
 
 %% Rotation matrices
 
@@ -50,3 +44,112 @@ Ry = @(theta) [ cos(theta)   0   sin(theta);
 Rz = @(theta) [ cos(theta)  -sin(theta)   0;
           sin(theta)   cos(theta)   0;
               0            0        1 ];
+
+%%
+
+theta0 = deg2rad(68);
+
+k1 = n(1).*k0;
+
+w0x = 2*lam;
+w0y = 20*lam;
+
+Nx = 200; Ny = 200;
+
+x = k1*w0x*linspace(-2,2,Nx);
+y = k1*w0y*linspace(-2,2,Ny);
+
+kx = linspace(0.9,0.97,Nx);
+ky = 2.5e-3*linspace(-1,1,Ny);
+
+[X,Y] = meshgrid(x,y);
+Z = zeros(size(X,1),size(X,2));
+
+[Kx,Ky] = meshgrid(kx,ky);
+
+coordinates = {X,Y,Z};
+
+for i=1:3
+    r(i,1,:,:) = coordinates{i};
+end
+
+Kp = (Kx.^2 + Ky.^2).^(1/2);
+
+handle = str2func("fresnel_coefficients");
+
+Kz1 = 1i*sqrt(1i*(Kp - 1)).*sqrt(-1i.*(Kp + 1));
+KzN = 1i*sqrt(1i*( Kp - sqrt(e(Nmedia)/e(1)) )).*...
+                sqrt(-1i*( Kp + sqrt(e(Nmedia)/e(1)) ));
+
+K1(1,1,:,:) = Kx; K1(2,1,:,:) = Ky; K1(3,1,:,:) =  Kz1;
+Kr(1,1,:,:) = Kx; Kr(2,1,:,:) = Ky; Kr(3,1,:,:) = -Kz1;
+
+svec = pagemtimes(skew([0;0;1]),K1);
+svec = normalize(svec,'norm');
+
+p1_p = cross(svec,K1);
+p1_m = cross(svec,Kr);
+
+%%
+nout = nargout(handle);
+fb_coefs = cell(1,nout);
+
+[fb_coefs{:}] = fresnel_coefficients(Kp,e,d);
+
+fb_coefs = reshape(fb_coefs,Nmedia,[]);
+
+bp(1,1,:,:) = fb_coefs{1,2};
+bs(1,1,:,:) = fb_coefs{1,4};
+
+%%
+
+Ri = Ry(rad2deg(theta0));
+
+ei = pagemtimes(Ri,gaussian_beam(pagemtimes(Ri.',r),1,w0x,w0y));
+
+for i=1:3
+    Ei(i,1,:,:) = mdft(squeeze(ei(i,1,:,:)),x,y,kx,ky);
+end
+
+Eip = dot(p1_p,Ei);
+Eis = dot(svec,Ei);
+
+Erp = bp.*Eip;
+Ers = bs.*Eis;
+
+Er = Erp.*p1_m + Ers.*svec;
+
+Ro = roty(180 - rad2deg(theta0));
+
+Er = Kr(3,1,:,:).^2.*Er.*exp(1i.*Kr(3,1,:,:).*50e3);
+
+Erx = squeeze(Er(1,1,:,:));
+Ery = squeeze(Er(2,1,:,:));
+Erz = squeeze(Er(3,1,:,:));
+
+I = abs(Erx).^2 + abs(Ery).^2 + abs(Erz).^2;
+
+imagesc(I), colormap gray
+
+
+%%
+function E = gaussian_beam(r, n, w0x, w0y)
+
+colons = repmat({':'},1,ndims(r)-2);
+
+x(:,1,colons{:}) = r(1,1,colons{:}); 
+y(:,1,colons{:}) = r(2,1,colons{:}); 
+z(:,1,colons{:}) = r(3,1,colons{:});
+
+zRx = n*w0x^2/2;
+zRy = n*w0y^2/2;
+
+qx = z - 1i*zRx;
+qy = z - 1i*zRy;
+
+U = 1./sqrt(qx.*qy).*exp(0.5i*n.*(x.^2./qx + y.^2./qy));
+
+E(1,1,colons{:}) = U;
+E(3,1,colons{:}) = -x./qx;
+
+end
