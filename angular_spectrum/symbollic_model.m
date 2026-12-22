@@ -14,18 +14,24 @@ d = sym("d", [1 Nmedia]);
 
 kp = sym("kappa_rho");
 
+assume(real(kp),'positive');
+
 for m=1:Nmedia
     eval("syms d" + num2str(m,"%d"));
     if(m == 1 || m == Nmedia)
         d(m) =  0;
+        assumeAlso(e(m),'positive');
     else
         assumeAlso(d(m),'positive');
+        assumeAlso(imag(e(m)),'positive');
     end
 end
 
+assumeAlso(-( real(e(Nmedia-1)) + e(1) ) ,'positive');
+
 d_list = [sym("d1"), d(2:(Nmedia-1)), sym("d"+num2str(Nmedia,"%d"))];
 
-vars = { kp, e, d_list };
+vars = { kp, e, d_list }
 
 %% Fresnel and Matrix Transfer Method
 
@@ -98,6 +104,17 @@ end
 %%
 
 matlabFunction(fp{:},bp{:},fs{:},bs{:},File="fresnel_coefficients",Vars=vars,Optimize=true);
+
+%%
+
+rho = sym("rho");
+z = sym("z");
+
+assumeAlso(rho,"positive");
+assumeAlso(z,"real");
+
+
+
 
 %%
 
