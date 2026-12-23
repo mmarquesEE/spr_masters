@@ -1,0 +1,18 @@
+{
+  "_schemaVersion": "1.0.0",
+  "complexPlot": {
+    "inputs": [
+      {"name": "z", "kind": "required"},
+      {"name": "f", "kind": "required"},
+      {"name": "amplitudeScale", "kind": "ordered"}
+    ]
+  },
+  "complexPlot": {
+    "inputs": [
+      {"name": "ax", "kind": "required", "type": "matlab.graphics.axis.Axes"},
+      {"name": "z", "kind": "required"},
+      {"name": "f", "kind": "required"},
+      {"name": "amplitudeScale", "kind": "ordered"}
+    ]
+  }
+}
